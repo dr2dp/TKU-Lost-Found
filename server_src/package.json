@@ -1,0 +1,15 @@
+{
+  "name": "lostfound-server",
+  "version": "1.0.0",
+  "description": "Campus Lost & Found central server (REST API + browser client)",
+  "main": "server.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "multer": "^2.5.0"
+  }
+}

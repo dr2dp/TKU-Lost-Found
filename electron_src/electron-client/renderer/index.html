@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data: http: https:;">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campus Lost &amp; Found - Staff</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ===== LOGIN (first screen) ===== -->
+<section id="loginScreen" class="login">
+  <div class="login-art">
+    <div class="mark">L&amp;F</div>
+    <h1>Staff desk<br>Lost &amp; Found</h1>
+    <p>Record items at the counter, even when the Wi-Fi is down. Everything syncs automatically when you are back online.</p>
+    <ul>
+      <li>Works offline</li>
+      <li>Photos saved safely on this computer</li>
+      <li>Automatic sync when the connection returns</li>
+    </ul>
+  </div>
+  <div class="login-panel">
+    <form id="loginForm" novalidate>
+      <h2>Staff sign in</h2>
+      <p class="muted">Use your university staff email.</p>
+      <label>Email <input id="email" type="email" autocomplete="username" placeholder="staff@tku.edu.tw"></label>
+      <label>Password <input id="password" type="password" autocomplete="current-password" placeholder="Password"></label>
+      <button id="loginBtn" class="btn primary wide" type="submit">Sign in</button>
+      <p id="loginMsg" class="msg" role="alert"></p>
+      <details class="fold">
+        <summary>Server settings</summary>
+        <label>Server URL <input id="serverUrl" type="url"></label>
+        <button id="saveServer" type="button" class="btn small">Save</button>
+      </details>
+    </form>
+  </div>
+</section>
+
+<!-- ===== APP (after login) ===== -->
+<div id="app" hidden>
+  <header class="bar">
+    <div class="bar-left">
+      <div class="brand"><span class="mark sm">L&amp;F</span><b>Lost &amp; Found</b></div>
+      <nav class="tabs">
+        <button type="button" class="tab on" data-view="records">Records</button>
+        <button type="button" class="tab" data-view="sync">Sync <span id="pendingBadge" class="badge" hidden>0</span></button>
+      </nav>
+    </div>
+    <div class="bar-right">
+      <span id="netPill" class="pill"><i></i><span id="netText">Checking...</span></span>
+      <button id="newBtn" class="btn primary" type="button">+ New report</button>
+      <div class="user">
+        <span id="avatar" class="avatar"></span>
+        <span class="who"><b id="userName"></b><small>Staff</small></span>
+        <button id="logoutBtn" class="btn ghost small" type="button">Log out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- Records -->
+    <section id="view-records">
+      <div class="stats" id="stats"></div>
+      <form id="filters" class="toolbar">
+        <input id="fKeyword" type="search" placeholder="Search description..." maxlength="100" aria-label="Keyword">
+        <select id="fStatus" aria-label="Status">
+          <option value="">Active items</option><option>Lost</option><option>Found</option><option>Returned</option><option>Cancelled</option>
+        </select>
+        <div class="seg" id="fType" role="group" aria-label="Type">
+          <button type="button" class="on" data-type="">All</button><button type="button" data-type="Lost">Lost</button><button type="button" data-type="Found">Found</button>
+        </div>
+        <button type="button" id="refreshBtn" class="btn">Refresh</button>
+      </form>
+      <p id="recMsg" class="msg"></p>
+      <div id="grid" class="grid"></div>
+      <div id="empty" class="empty" hidden>
+        <div class="empty-ico">?</div><h3>No records yet</h3>
+        <p class="muted">Click <b>+ New report</b> to add the first one.</p>
+      </div>
+    </section>
+
+    <!-- Sync -->
+    <section id="view-sync" hidden>
+      <div class="panel-head"><h2>Sync</h2><button id="syncBtn" type="button" class="btn primary">Sync now</button></div>
+      <div class="panel">
+        <h3>Waiting to sync</h3>
+        <p id="emptyPending" class="hint">Nothing waiting. Reports saved while offline appear here.</p>
+        <table id="pendingTable" hidden>
+          <thead><tr><th>Saved</th><th>Type</th><th>Description</th><th>Where</th><th>Status</th><th></th></tr></thead>
+          <tbody id="pendingRows"></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h3>Activity</h3>
+        <ul id="activity" class="activity"></ul>
+        <p class="hint"><button id="revealLog" type="button" class="btn small">Show action log file</button> &nbsp; Device <code id="deviceId"></code></p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ===== NEW REPORT DIALOG ===== -->
+<div id="modal" class="overlay" hidden>
+  <form id="reportForm" class="dialog" novalidate role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <header><h2 id="dlgTitle">New report</h2><button type="button" id="closeBtn" class="x" aria-label="Close">&times;</button></header>
+    <div class="seg big" id="typeSeg" role="group" aria-label="Report type">
+      <button type="button" class="on" data-type="Found">Found item</button>
+      <button type="button" data-type="Lost">Lost item</button>
+    </div>
+    <label>Description <textarea id="description" rows="3" maxlength="500" placeholder="e.g. Black leather wallet with a student card"></textarea></label>
+    <div class="row">
+      <label>Date <input id="date" type="date"></label>
+      <label>Where it was <input id="location" type="text" maxlength="200" placeholder="e.g. Room E402"></label>
+    </div>
+    <label><span id="claimLabel">Where to claim it</span> <input id="retrieval" type="text" maxlength="200" placeholder="e.g. Security Office"></label>
+    <div class="row photo">
+      <button id="photoBtn" type="button" class="btn small">Choose photo...</button>
+      <span id="photoName" class="hint">No photo (JPEG/PNG, max 5 MB)</span>
+      <button id="photoClear" type="button" class="btn ghost small" hidden>Remove</button>
+    </div>
+    <p id="formMsg" class="msg" role="alert"></p>
+    <footer>
+      <button type="button" id="cancelBtn" class="btn">Cancel</button>
+      <button type="submit" id="saveBtn" class="btn primary">Save report</button>
+    </footer>
+  </form>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script src="renderer.js"></script>
+</body>
+</html>

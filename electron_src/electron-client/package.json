@@ -1,0 +1,17 @@
+{
+  "name": "lostfound-electron-client",
+  "version": "1.0.0",
+  "description": "Staff desktop client for the Campus Lost & Found system (offline reports + sync via IPC)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "mock-server": "node dev/mock-server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "electron": "45.7.0"
+  },
+  "allowScripts": {
+    "electron@45.7.0": true
+  }
+}

@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campus Lost &amp; Found</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a href="index.html" class="brand">
+      <span class="brand-icon">&#128269;</span>
+      <span>Campus Lost &amp; Found</span>
+    </a>
+    <nav class="nav-actions" id="nav"></nav>
+  </div>
+</header>
+
+<main class="container">
+  <section class="hero">
+    <div>
+      <h1>Find what you lost on campus</h1>
+      <p>Search reported items by building, date, or keyword, check where to claim found belongings, or submit a new report in seconds.</p>
+    </div>
+    <a href="report.html" class="btn btn-hero">+ Report an Item</a>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Search &amp; Filter Reports</h2>
+    </div>
+    <form id="filters" class="filters-grid">
+      <div class="field">
+        <label for="keyword">Keyword</label>
+        <input type="search" id="keyword" placeholder="e.g. wallet, AirPods, keys...">
+      </div>
+      <div class="field">
+        <label for="date">Date</label>
+        <input type="date" id="date">
+      </div>
+      <div class="field">
+        <label for="location">Location</label>
+        <input type="text" id="location" placeholder="e.g. E402, Library">
+      </div>
+      <div class="field">
+        <label for="type">Type</label>
+        <select id="type">
+          <option value="">All types</option>
+          <option value="Lost">Lost</option>
+          <option value="Found">Found</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="status">Status</label>
+        <select id="status">
+          <option value="">Active only</option>
+          <option value="Lost">Lost</option>
+          <option value="Found">Found</option>
+          <option value="Returned">Returned</option>
+          <option value="Cancelled">Cancelled</option>
+        </select>
+      </div>
+      <div class="filter-buttons">
+        <button type="submit" class="btn btn-primary">Search</button>
+        <button type="button" id="resetBtn" class="btn">Reset</button>
+      </div>
+    </form>
+  </section>
+
+  <p id="flash" class="banner-info flash" role="status" hidden></p>
+
+  <section class="table-card">
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Photo</th>
+            <th>ID</th>
+            <th>Type</th>
+            <th>Item Description</th>
+            <th>Date</th>
+            <th>Where Lost / Found</th>
+            <th>Where to Claim</th>
+            <th>Status</th>
+            <th id="actionsHead" hidden>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p id="message" class="empty-state" hidden></p>
+    <div class="table-footer">
+      <span id="count"></span>
+      <div class="pagination">
+        <button type="button" id="prev" class="btn">Previous</button>
+        <span id="pageInfo"></span>
+        <button type="button" id="next" class="btn">Next</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="Photo preview">
+  <button type="button" id="lightboxClose" class="lightbox-close" aria-label="Close photo">&times;</button>
+  <img id="lightboxImg" alt="">
+</div>
+
+<script>
+  const PAGE_SIZE = 30;
+  let items = [];
+  let page = 1;
+  let token = localStorage.getItem("token");
+  let user = null;
+  try { user = JSON.parse(localStorage.getItem("user") || "null"); } catch { user = null; }
+
+  const $ = id => document.getElementById(id);
+
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function flash(text) {
+    $("flash").textContent = text;
+    $("flash").hidden = !text;
+  }
+
+  function clearSession() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    token = null; user = null;
+  }
+
+  function renderNav() {
+    if (token && user) {
+      $("nav").innerHTML = `
+        <span class="user-chip">${esc(user.email)} <small>${esc(user.role)}</small></span>
+        <button type="button" id="logout" class="btn btn-ghost">Log out</button>
+        <a href="report.html" class="btn btn-primary">+ Submit Report</a>`;
+      $("logout").addEventListener("click", () => { clearSession(); location.reload(); });
+    } else {
+      $("nav").innerHTML = `
+        <a href="login.html?role=student" class="btn btn-ghost">Student Login</a>
+        <a href="login.html?role=staff" class="btn">Staff Login</a>
+        <a href="report.html" class="btn btn-primary">+ Submit Report</a>`;
+    }
+    $("actionsHead").hidden = !(token && user);
+  }
+
+  // Confirms the saved token is still valid (sessions expire after 8 hours).
+  async function checkSession() {
+    if (!token) return;
+    try {
+      const res = await fetch("/api/auth/me", { headers: { Authorization: "Bearer " + token } });
+      if (res.status === 401) { clearSession(); return; }
+      const data = await res.json();
+      user = data.user;
+      localStorage.setItem("user", JSON.stringify(user));
+    } catch { /* server unreachable: keep the session, the list will show the error */ }
+  }
+
+  async function api(method, url, body) {
+    const res = await fetch(url, {
+      method,
+      headers: { Authorization: "Bearer " + token, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) { clearSession(); location.href = "login.html?role=student"; throw new Error("Session expired"); }
+    if (!res.ok) throw new Error(data.message || "Request failed");
+    return data;
+  }
+
+  async function load() {
+    const params = new URLSearchParams();
+    for (const k of ["keyword", "date", "location", "type", "status"]) {
+      const v = $(k).value.trim();
+      if (v) params.set(k, v);
+    }
+    try {
+      const res = await fetch("/api/items?" + params.toString(), token ? { headers: { Authorization: "Bearer " + token } } : {});
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(res.status === 400 ? (data.message || "Invalid search. Check your filters.") : "Server error " + res.status);
+      items = data.items || [];
+    } catch (err) {
+      items = [];
+      render(err instanceof TypeError ? "Cannot reach the server. Check that it is running." : err.message);
+      return;
+    }
+    if (!$("status").value) items = items.filter(i => i.status !== "Returned" && i.status !== "Cancelled");
+    page = 1;
+    render();
+  }
+
+  function badgeClass(val) {
+    const v = String(val || "").toLowerCase();
+    if (v === "lost") return "badge badge-lost";
+    if (v === "found") return "badge badge-found";
+    if (v === "returned") return "badge badge-returned";
+    return "badge badge-cancelled";
+  }
+
+  function actionsCell(i) {
+    const parts = [];
+    if (i.can_edit) parts.push(`<a class="btn btn-sm" href="report.html?edit=${encodeURIComponent(i.report_id)}">Edit</a>`);
+    if (i.can_change_status) {
+      parts.push(`<select data-act="status" data-id="${esc(i.report_id)}" aria-label="Change status of report ${esc(i.report_id)}">
+        <option value="">Set status...</option>
+        <option value="Found">Found</option>
+        <option value="Returned">Returned</option>
+        <option value="Cancelled">Cancelled</option>
+      </select>`);
+    } else if (i.can_edit && i.status !== "Cancelled" && i.status !== "Returned") {
+      parts.push(`<button type="button" class="btn btn-sm" data-act="cancel" data-id="${esc(i.report_id)}">Cancel report</button>`);
+    }
+    if (i.can_edit) parts.push(`<button type="button" class="btn btn-sm btn-danger" data-act="delete" data-id="${esc(i.report_id)}">Delete</button>`);
+    return `<td><div class="row-actions">${parts.join("") || "—"}</div></td>`;
+  }
+
+  function render(errorText) {
+    const showActions = !!(token && user);
+    const total = items.length;
+    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    page = Math.min(page, pages);
+    const start = (page - 1) * PAGE_SIZE;
+    const slice = items.slice(start, start + PAGE_SIZE);
+
+    $("rows").innerHTML = slice.map(i => `
+      <tr>
+        <td>${i.photo
+          ? `<img class="item-thumb" src="/${esc(i.photo)}" alt="Photo of ${esc(i.description)}">`
+          : `<div class="item-placeholder" aria-hidden="true">&#128230;</div>`}</td>
+        <td><span class="report-id">#${esc(i.report_id)}</span></td>
+        <td><span class="${badgeClass(i.type)}">${esc(i.type)}</span></td>
+        <td class="item-desc">${esc(i.description)}</td>
+        <td>${esc(i.date)}</td>
+        <td>${esc(i.location)}</td>
+        <td>${i.retrieval_location ? `<span class="claim-chip">${esc(i.retrieval_location)}</span>` : "—"}</td>
+        <td><span class="${badgeClass(i.status)}">${esc(i.status)}</span></td>
+        ${showActions ? actionsCell(i) : ""}
+      </tr>`).join("");
+
+    const msgText = errorText || (total ? "" : "No items match your search. Try clearing a filter.");
+    $("message").textContent = msgText;
+    $("message").hidden = !msgText;
+    $("count").textContent = total ? `Showing ${start + 1}–${start + slice.length} of ${total} items` : "0 items";
+    $("pageInfo").textContent = total ? `Page ${page} of ${pages}` : "";
+    $("prev").disabled = page <= 1;
+    $("next").disabled = page >= pages;
+  }
+
+  async function reloadKeepingPage() {
+    const keep = page;
+    await load();
+    page = Math.min(keep, Math.max(1, Math.ceil(items.length / PAGE_SIZE)));
+    render();
+  }
+
+  $("rows").addEventListener("change", async e => {
+    const sel = e.target.closest('select[data-act="status"]');
+    if (!sel || !sel.value) return;
+    try {
+      await api("PATCH", `/api/reports/${encodeURIComponent(sel.dataset.id)}/status`, { status: sel.value });
+      flash(`Report #${sel.dataset.id} marked ${sel.value}.`);
+      await reloadKeepingPage();
+    } catch (err) { flash(err.message); sel.value = ""; }
+  });
+
+  $("rows").addEventListener("click", async e => {
+    const btn = e.target.closest("button[data-act]");
+    if (!btn) return;
+    const id = btn.dataset.id;
+    try {
+      if (btn.dataset.act === "delete") {
+        if (!confirm(`Delete report #${id}? This cannot be undone.`)) return;
+        await api("DELETE", `/api/reports/${encodeURIComponent(id)}`);
+        flash(`Report #${id} deleted.`);
+      } else if (btn.dataset.act === "cancel") {
+        if (!confirm(`Cancel report #${id}?`)) return;
+        await api("PATCH", `/api/reports/${encodeURIComponent(id)}/status`, { status: "Cancelled" });
+        flash(`Report #${id} cancelled.`);
+      }
+      await reloadKeepingPage();
+    } catch (err) { flash(err.message); }
+  });
+
+  // Click a thumbnail to see the full-size photo.
+  function openPhoto(src, alt) {
+    $("lightboxImg").src = src;
+    $("lightboxImg").alt = alt || "";
+    $("lightbox").hidden = false;
+  }
+  function closePhoto() {
+    $("lightbox").hidden = true;
+    $("lightboxImg").removeAttribute("src");
+  }
+  $("rows").addEventListener("click", e => {
+    const img = e.target.closest("img.item-thumb");
+    if (img) openPhoto(img.src, img.alt);
+  });
+  $("lightbox").addEventListener("click", e => { if (e.target.id !== "lightboxImg") closePhoto(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("lightbox").hidden) closePhoto(); });
+
+  $("filters").addEventListener("submit", e => { e.preventDefault(); load(); });
+  $("resetBtn").addEventListener("click", () => { $("filters").reset(); load(); });
+  $("prev").addEventListener("click", () => { page--; render(); });
+  $("next").addEventListener("click", () => { page++; render(); });
+
+  // Pick up changes made from other clients.
+  setInterval(() => {
+    if (document.hidden || !$("lightbox").hidden || document.activeElement.matches("input, select")) return;
+    reloadKeepingPage();
+  }, 10000);
+
+  (async () => {
+    await checkSession();
+    renderNav();
+    load();
+  })();
+</script>
+</body>
+</html>

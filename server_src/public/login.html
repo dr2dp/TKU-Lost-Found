@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in - Campus Lost &amp; Found</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a href="index.html" class="brand">
+      <span class="brand-icon">&#128269;</span>
+      <span>Campus Lost &amp; Found</span>
+    </a>
+    <a href="index.html" class="btn btn-ghost">&larr; Back to Home</a>
+  </div>
+</header>
+
+<main class="auth-wrap">
+  <div class="card">
+    <div class="role-tabs">
+      <a href="login.html?role=student" id="tab-student" class="role-tab">Student Portal</a>
+      <a href="login.html?role=staff" id="tab-staff" class="role-tab">Staff Portal</a>
+    </div>
+
+    <h1 id="title">Student login</h1>
+    <p class="card-sub">Sign in with your university email address to submit or manage reports.</p>
+
+    <form id="form" class="form-stack" novalidate>
+      <div class="field">
+        <label for="email">University Email</label>
+        <input type="email" id="email" placeholder="student@tku.edu.tw" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input type="password" id="password" placeholder="••••••••" autocomplete="current-password" required>
+      </div>
+      <button type="submit" id="submit" class="btn btn-primary">Log in</button>
+      <p id="msg" class="status-msg" role="alert"></p>
+    </form>
+  </div>
+</main>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const role = params.get("role") === "staff" ? "staff" : "student";
+  // Only same-site pages are allowed as a return target.
+  const next = ["report.html", "index.html"].includes(params.get("next")) ? params.get("next") : "index.html";
+
+  document.getElementById(role === "staff" ? "tab-staff" : "tab-student").classList.add("active");
+  if (role === "staff") {
+    document.getElementById("title").textContent = "Staff login";
+    document.getElementById("email").placeholder = "staff@tku.edu.tw";
+  }
+
+  const msg = document.getElementById("msg");
+  const btn = document.getElementById("submit");
+
+  document.getElementById("form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+    if (!email || !password) { msg.textContent = "Enter your email and password."; return; }
+
+    btn.disabled = true; msg.textContent = "Logging in...";
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(res.status === 401 ? "Wrong email or password." : (data.message || "Login failed."));
+
+      if (role === "staff" && data.user.role !== "staff") {
+        throw new Error("This account is not a staff account. Use the Student Portal instead.");
+      }
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("user", JSON.stringify(data.user));
+      location.href = next;
+    } catch (err) {
+      msg.textContent = err instanceof TypeError ? "Cannot reach the server. Check that it is running." : err.message;
+      btn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

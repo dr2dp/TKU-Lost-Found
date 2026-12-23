@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.LostFound" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">#0F766E</item>
+        <item name="colorPrimaryDark">#0B5A54</item>
+        <item name="colorAccent">#0F766E</item>
+        <item name="android:statusBarColor">#0B5A54</item>
+    </style>
+</resources>

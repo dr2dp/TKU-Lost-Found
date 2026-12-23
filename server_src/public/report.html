@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Submit a report - Campus Lost &amp; Found</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a href="index.html" class="brand">
+      <span class="brand-icon">&#128269;</span>
+      <span>Campus Lost &amp; Found</span>
+    </a>
+    <a href="index.html" class="btn btn-ghost">&larr; Back to Items</a>
+  </div>
+</header>
+
+<main class="form-wrap">
+  <div class="card">
+    <h1 id="heading">Submit an Item Report</h1>
+    <p class="card-sub" id="sub">Provide clear details so the item can be matched and returned quickly.</p>
+
+    <form id="form" class="form-stack" novalidate>
+      <div class="form-row-2">
+        <div class="field">
+          <label for="type">Report Type</label>
+          <select id="type" required>
+            <option value="Lost">I lost an item</option>
+            <option value="Found">I found an item</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="date">Date Lost / Found</label>
+          <input type="date" id="date" required>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="description">Item Description</label>
+        <textarea id="description" rows="3" maxlength="500" placeholder="Color, brand, distinguishing marks, or contents..." required></textarea>
+      </div>
+
+      <div class="form-row-2">
+        <div class="field">
+          <label for="location">Where Lost or Found</label>
+          <input type="text" id="location" maxlength="200" placeholder="e.g. E402, Library 2F" required>
+        </div>
+        <div class="field">
+          <label for="retrieval" id="retrievalText">Where to Claim It</label>
+          <input type="text" id="retrieval" maxlength="200" placeholder="e.g. B401, Security Office">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Item Photo (JPEG or PNG, max 5 MB, optional)</label>
+        <label class="dropzone" for="photo">
+          <input type="file" id="photo" accept="image/jpeg,image/png">
+          <div class="dropzone-hint" id="photoLabel">
+            <strong>Click to upload a photo</strong> (JPEG or PNG)
+          </div>
+          <img id="preview" class="preview-img" alt="Selected photo preview" hidden>
+        </label>
+      </div>
+
+      <button type="submit" id="submit" class="btn btn-primary">Submit Report</button>
+      <p id="msg" class="status-msg" role="alert"></p>
+    </form>
+  </div>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const token = localStorage.getItem("token");
+  const editId = new URLSearchParams(location.search).get("edit");
+  const today = () => new Date().toLocaleDateString('en-CA');
+  const HINT = "<strong>Click to upload a photo</strong> (JPEG or PNG)";
+
+  function goToLogin() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    location.href = "login.html?role=student&next=report.html";
+  }
+  if (!token) goToLogin();
+
+  function updateClaimLabel() {
+    const found = $("type").value === "Found";
+    $("retrievalText").textContent = found ? "Where to Claim It (Required)" : "Where to Claim It";
+  }
+  $("type").addEventListener("change", updateClaimLabel);
+  $("date").value = today();
+
+  $("photo").addEventListener("change", () => {
+    const file = $("photo").files[0];
+    if (file) {
+      const strong = document.createElement("strong");
+      strong.textContent = file.name;
+      $("photoLabel").replaceChildren(strong);
+      $("preview").src = URL.createObjectURL(file);
+      $("preview").hidden = false;
+    } else {
+      $("photoLabel").innerHTML = HINT;
+      $("preview").hidden = true;
+    }
+  });
+
+  async function loadForEdit() {
+    $("heading").textContent = "Edit Item Report";
+    $("sub").textContent = "Update the details below. Leave the photo empty to keep the current one.";
+    $("submit").textContent = "Save Changes";
+    document.title = "Edit report - Campus Lost & Found";
+    $("submit").disabled = true;
+    try {
+      const res = await fetch("/api/reports/" + encodeURIComponent(editId), { headers: { Authorization: "Bearer " + token } });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) return goToLogin();
+      if (!res.ok) throw new Error(data.message || "Could not load the report.");
+      const r = data.item;
+      if (!r.can_edit) throw new Error("You do not have permission to edit this report.");
+      $("type").value = r.type;
+      $("date").value = r.date;
+      $("description").value = r.description;
+      $("location").value = r.location;
+      $("retrieval").value = r.retrieval_location || "";
+      updateClaimLabel();
+      if (r.photo) {
+        $("preview").src = "/" + r.photo;
+        $("preview").hidden = false;
+        $("photoLabel").innerHTML = "<strong>Current photo</strong> (choose a file to replace it)";
+      }
+      $("submit").disabled = false;
+    } catch (err) {
+      $("msg").textContent = err instanceof TypeError ? "Cannot reach the server. Check that it is running." : err.message;
+    }
+  }
+  if (token && editId) loadForEdit();
+
+  $("form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const type = $("type").value;
+    const description = $("description").value.trim();
+    const date = $("date").value;
+    const location_ = $("location").value.trim();
+    const retrieval = $("retrieval").value.trim();
+    const photo = $("photo").files[0];
+
+    if (!description || !date || !location_) { $("msg").textContent = "Fill in the description, date and location."; return; }
+    if (type === "Found" && !retrieval) { $("msg").textContent = "Say where the item can be claimed."; return; }
+    if (photo && !["image/jpeg", "image/png"].includes(photo.type)) { $("msg").textContent = "Photo must be a JPEG or PNG file."; return; }
+    if (photo && photo.size > 5 * 1024 * 1024) { $("msg").textContent = "Photo must be 5 MB or smaller."; return; }
+
+    // The server assigns the report ID.
+    const fd = new FormData();
+    fd.append("type", type);
+    fd.append("description", description);
+    fd.append("date", date);
+    fd.append("location", location_);
+    fd.append("retrieval_location", retrieval);
+    if (photo) fd.append("photo", photo);
+
+    $("submit").disabled = true; $("msg").textContent = editId ? "Saving..." : "Submitting...";
+    try {
+      const res = await fetch(editId ? "/api/reports/" + encodeURIComponent(editId) : "/api/reports", {
+        method: editId ? "PATCH" : "POST",
+        headers: { Authorization: "Bearer " + token },
+        body: fd
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) return goToLogin();
+      if (!res.ok) throw new Error(data.message || "Could not save the report.");
+
+      if (editId) {
+        $("msg").textContent = "Report #" + data.report_id + " updated. Returning to the list...";
+        setTimeout(() => { location.href = "index.html"; }, 900);
+        return;
+      }
+      $("msg").textContent = "Report #" + data.report_id + " submitted.";
+      $("form").reset();
+      $("preview").hidden = true;
+      $("photoLabel").innerHTML = HINT;
+      $("date").value = today();
+      updateClaimLabel();
+    } catch (err) {
+      $("msg").textContent = err instanceof TypeError ? "Cannot reach the server. Check that it is running." : err.message;
+    }
+    $("submit").disabled = false;
+  });
+</script>
+</body>
+</html>
