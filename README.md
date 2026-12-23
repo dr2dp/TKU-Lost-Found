@@ -62,11 +62,5 @@ The app connects to `http://10.0.2.2:3000` over cleartext HTTP.
 ## Synchronization
 All data lives on the server. The browser and Android clients refresh the list every 10 seconds, and Electron every 15 seconds.
 
-## Tests
-```bash
-cd server_src && npm install && npm test
-cd ../electron_src/electron-client && npm install && npm test
-```
-
 ## Documents
 - [Specifications](docs/SPECIFICATIONS.md)
