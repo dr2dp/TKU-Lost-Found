@@ -24,9 +24,9 @@
 ## How to Build & Run
 Start the server first and keep it running.
 
-Don't forget to place yourself in the folder, for example:
+Don't forget to place yourself in the folder that has this README file, for example:
 ```bash
-cd C:\Users\myname\Downloads\LostFound
+cd C:\Users\user\Downloads\TKU-Lost-Found-main\TKU-Lost-Found-main
 ```
 
 ### 1. Server and browser client
