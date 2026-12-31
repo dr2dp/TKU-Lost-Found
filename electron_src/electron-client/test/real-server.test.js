@@ -12,16 +12,16 @@ const { Logger } = require('../lib/logger');
 const api = require('../lib/api');
 const { SyncService } = require('../lib/syncService');
 const { Controller } = require('../lib/controller');
-// This test needs the server's dependencies (run `npm install` in server_src first); otherwise it is skipped.
+// This test needs the server's dependencies (run `npm install` in server-client first); otherwise it is skipped.
 let serverReady = true;
-try { require.resolve('express', { paths: [path.join(__dirname, '..', '..', '..', 'server_src')] }); } catch { serverReady = false; }
+try { require.resolve('express', { paths: [path.join(__dirname, '..', '..', '..', 'server_src','server-client')] }); } catch { serverReady = false; }
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
 
 test('offline report from the Electron client syncs to the real server exactly once, with its photo',
-  { skip: serverReady ? false : 'run npm install in server_src first' }, async () => {
-  const { openDb, seedDemoUsers } = require('../../../server_src/db');
-  const { createApp } = require('../../../server_src/app');
+  { skip: serverReady ? false : 'run npm install in server-client first' }, async () => {
+  const { openDb, seedDemoUsers } = require('../../../server_src/server-client/db');
+  const { createApp } = require('../../../server_src/server-client/app');
   const serverDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lf-srv-'));
   const db = openDb(path.join(serverDir, 't.db'));
   seedDemoUsers(db);
