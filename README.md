@@ -67,6 +67,7 @@ All data lives on the server. The browser and Android clients refresh the list e
 
 ## Documents
 - [Specifications](docs/SPECIFICATIONS.md)
+- [Presentation](docs/LostNFoundPPT.pptx)
 
 ## Presentation Video
 [![Watch the presentation](https://img.youtube.com/vi/VIDEO_ID/hqdefault.jpg)](https://youtu.be/VIDEO_ID)
