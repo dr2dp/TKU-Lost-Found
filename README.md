@@ -47,8 +47,9 @@ Log in with the staff account. The server URL defaults to `http://127.0.0.1:3000
 
 ### 3. Android client
 1. In Android Studio, open `android_src/LostFoundApp`.
-2. Wait for Gradle sync to finish (The first sync may take a while [around 10 minutes or more]).
-3. Start an emulator and press **Run 'app'** or shift+F10.
+2. Trust all the sources (and use the specificed JVM version if applicable)
+3. Wait for Gradle sync to finish (The first sync may take a while [around 10 minutes or more]).
+4. Start an emulator and press **Run 'app'** or shift+F10.
 
 The app connects to `http://10.0.2.2:3000` over cleartext HTTP.
 
