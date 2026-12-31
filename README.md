@@ -23,12 +23,13 @@
 ## How to Build & Run
 Start the server first and keep it running.
 
-Don't forget to place yourself in the folder that has this README file, for example:
+Open 2 different terminals and don't forget to place yourself in the folder that has this README file in both of them, for example:
 ```bash
 cd C:\Users\user\Downloads\TKU-Lost-Found-main\TKU-Lost-Found-main
 ```
 
 ### 1. Server and browser client
+In the first terminal:
 ```bash
 cd server_src/server-client
 npm install
@@ -37,6 +38,7 @@ npm start
 Open http://127.0.0.1:3000
 
 ### 2. Electron client
+In the second terminal:
 ```bash
 cd electron_src/electron-client
 npm install
@@ -47,9 +49,10 @@ Log in with the staff account. The server URL defaults to `http://127.0.0.1:3000
 
 ### 3. Android client
 1. In Android Studio, open `android_src/LostFoundApp`.
-2. Trust all the sources (and use the specificed JVM version if applicable)
+2. Trust all the sources (and use the specified JVM version if applicable)
 3. Wait for Gradle sync to finish (The first sync may take a while [around 10 minutes or more]).
 4. Start an emulator and press **Run 'app'** or shift+F10.
+5. Check the **'running devices'** tab to see the Android app.
 
 The app connects to `http://10.0.2.2:3000` over cleartext HTTP.
 
