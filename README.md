@@ -30,7 +30,7 @@ cd C:\Users\user\Downloads\TKU-Lost-Found-main\TKU-Lost-Found-main
 
 ### 1. Server and browser client
 ```bash
-cd server_src
+cd server_src/server-client
 npm install
 npm start
 ```
